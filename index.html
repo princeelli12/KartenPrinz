@@ -36,6 +36,7 @@ svg{flex:none}
 #status:empty{display:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
 </head>
 <body>
 
@@ -70,6 +71,18 @@ svg{flex:none}
 .ri b{display:block;font-size:1.05rem;font-weight:650}
 .ri span{color:var(--mut);font-size:.88rem;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .star{color:var(--gold);width:1.2rem;height:1.2rem}
+.vseg{display:grid;grid-template-columns:1fr 1fr;background:var(--card);border-radius:.9rem;padding:.25rem;gap:.25rem;margin:.2rem 0 .4rem}
+.vseg button{min-height:2.6rem;border:0;border-radius:.7rem;background:none;font-weight:600;display:flex;align-items:center;justify-content:center;gap:.4rem}
+.vseg svg{width:1.2rem;height:1.2rem}
+.vseg button.on{background:var(--navy);color:var(--gold2)}
+#map{height:calc(100svh - 21rem);min-height:320px;border-radius:1.1rem;overflow:hidden;border:1px solid var(--line);margin-top:.4rem;z-index:1}
+#mapInfo{margin:.5rem .2rem}
+.mk{width:2.4rem;height:2.4rem;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--navy);border:2px solid var(--gold);display:grid;place-items:center;box-shadow:0 3px 8px rgba(0,0,0,.35)}
+.mk span{transform:rotate(45deg);color:var(--gold2);font:700 .78rem/1 -apple-system,system-ui,sans-serif}
+.leaflet-popup-content{margin:.7rem .9rem;font:inherit;font-size:.95rem}
+.pop b{display:block;font-size:1rem}.pop span{color:#6b7385;display:block;font-size:.85rem}
+.pop button{margin-top:.45rem;min-height:2.3rem;border-radius:.6rem;border:0;background:#14274a;color:#e6c97f;font-weight:600;padding:0 .8rem;width:100%}
+.pop hr{border:0;border-top:1px solid #e4e7ee;margin:.5rem 0}
 .empty{text-align:center;color:var(--mut);padding:3rem 1rem}
 .empty b{display:block;color:var(--ink);font-size:1.25rem;margin-bottom:.4rem}
 </style>
@@ -95,7 +108,9 @@ svg{flex:none}
    </div>
   </div>
   <div id="remind"><span id="remindTxt"></span><button class="btn gold" id="remindBtn">Jetzt sichern</button></div>
+  <div class="vseg" id="vSeg"><button class="on" data-v="list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>Liste</button><button data-v="map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Karte</button></div>
   <div id="list"><div class="empty"><b>Wird geladen …</b></div></div>
+  <div id="mapWrap" hidden><div id="map"></div><p class="hint" id="mapInfo"></p></div>
  </div>
 </section>
 
@@ -328,6 +343,7 @@ a.kv span{color:var(--navy)}
 <input type="file" id="gal" accept="image/*" hidden>
 <div id="status" role="status"></div>
 <script src="qr.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js" defer></script>
 <script src="app.js"></script>
 </body>
