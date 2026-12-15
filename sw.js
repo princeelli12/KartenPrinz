@@ -1,4 +1,4 @@
-const V='vk-v6';
+const V='vk-v7';
 const APP=['./','./index.html','./app.js','./qr.js','./manifest.json','./icon-180.png','./icon-192.png','./icon-512.png'];
 const T='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.0/dist/',C='https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.0/';
 const OCR=['https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js',T+'tesseract.min.js',T+'worker.min.js',C+'tesseract-core-simd-lstm.wasm.js',C+'tesseract-core-lstm.wasm.js',

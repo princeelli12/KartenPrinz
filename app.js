@@ -8,12 +8,27 @@ const TCORE='https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.0';
 let ocr=null,stTimer=0;
 const status=(t,ms)=>{$('#status').textContent=t||'';clearTimeout(stTimer);if(t)stTimer=setTimeout(()=>{$('#status').textContent=''},ms||3500)};
 const statusHold=t=>{clearTimeout(stTimer);$('#status').textContent=t||''};
+/* split text that was read across two columns (big gaps) into left block + right block */
+function columns(raw){
+ const L=String(raw||'').replace(/\r/g,'').replace(/\t/g,'    ').split('\n');
+ const segs=[];let maxLen=0;
+ for(const l of L){maxLen=Math.max(maxLen,l.length);const re=/\S+(?: {1,2}\S+)*/g;let m;const parts=[];while((m=re.exec(l)))parts.push({t:m[0],x:m.index});segs.push(parts)}
+ const multi=segs.filter(p=>p.length>1).length;
+ if(multi<2)return L.map(l=>l.replace(/\s{2,}/g,' ').trim()).filter(l=>/[\p{L}\d]/u.test(l)).join('\n');
+ // column boundary: smallest x of a right-hand part on multi-part lines
+ const xs=segs.filter(p=>p.length>1).map(p=>p[p.length-1].x).sort((a,b)=>a-b);
+ const cut=Math.max(8,xs[Math.floor(xs.length/4)]-4);
+ const left=[],right=[];
+ for(const p of segs)for(const s of p)if(/[\p{L}\d]/u.test(s.t))(s.x>=cut?right:left).push(s.t);
+ return left.join('\n')+'\n\n'+right.join('\n');
+}
 function parseText(raw){
+ raw=columns(raw);
  const o={};
  // --- clean OCR noise ---
  let t=raw.replace(/\r/g,'').replace(/[|¦]/g,' ').replace(/[“”„]/g,'"').replace(/[‘’]/g,"'")
   .replace(/\s*(\(at\)|\[at\]| at )\s*/gi,'@').replace(/\s*@\s*/g,'@').replace(/(\w)\s*\.\s*(ch|com|de|at|net|org|swiss|li)\b/gi,'$1.$2');
- const lines=t.split('\n').map(s=>s.replace(/\s{2,}/g,' ').trim()).filter(s=>s.replace(/[^A-Za-zÄÖÜäöüéèàç0-9]/g,'').length>=2);
+ const lines=t.split('\n').map(s=>s.replace(/\s{2,}/g,' ').replace(/^[^\p{L}\d+(]+/u,'').replace(/[;|_~=]+$/,'').trim()).filter(s=>s.replace(/[^A-Za-zÄÖÜäöüéèàç0-9]/g,'').length>=2);
  for(let i=0;i<lines.length;i++)lines[i]=lines[i].replace(/^(herr|frau|mr\.?|mrs\.?|ms\.?|monsieur|madame)\s+/i,'');
  for(let i=lines.length-1;i>=0;i--)if(/^(herr|frau|mr\.?|mrs\.?|ms\.?|monsieur|madame)$/i.test(lines[i])||lines[i].replace(/[^\p{L}\d]/gu,'').length<2)lines.splice(i,1);
  const used=new Set();
@@ -25,6 +40,7 @@ function parseText(raw){
  const free=/^(gmail|gmx|bluewin|hotmail|outlook|yahoo|icloud|me|web|sunrise|hispeed|protonmail)$/i.test(domBase);
  const webs=(t.match(/\b(https?:\/\/)?(www\.)?[\w-]+(\.[\w-]+)*\.(ch|com|de|at|net|org|io|swiss|eu|li|fr|it|co)(\/[\w./-]*)?\b/gi)||[]).filter(w=>!/linkedin/i.test(w)&&!(o.email&&o.email.endsWith(w.replace(/^https?:\/\/(www\.)?/,'').toLowerCase())&&!/www/i.test(w)));
  o.website=webs.find(w=>/www|https?:/i.test(w))||webs[0]||(dom&&!free?'www.'+dom:'');
+ if(o.website&&dom&&!free){const hst=o.website.replace(/^https?:\/\//i,'').split('/')[0].toLowerCase();if(hst!==dom&&hst!=='www.'+dom&&hst.endsWith(dom))o.website='www.'+dom}
  lines.forEach((l,i)=>{if(/@|linkedin|www\.|https?:|\.(ch|com|de|swiss)\b/i.test(l)&&!/\d{4}\s+\p{L}/u.test(l))used.add(i)});
  // --- phones ---
  const tels=[];
@@ -486,7 +502,7 @@ async function scan(file,side){
  }catch(e){text=''}
  $('#scanBtn').disabled=false;
  const good=score(text)>=25&&/[@\d]/.test(text);
- pend[side]=photo;texts[side]=good?text:'';
+ pend[side]=photo;texts[side]=good?columns(text):'';
  if(!inEdit){openEdit(null,{ocrOpen:!good})}else{phRender();$('#pasteTxt').value=[texts.front,texts.back].filter(Boolean).join('\n\n');lineMap()}
  if(good){fill(parseText(text),side==='back'||inEdit);lineMap()}
  if(side==='front'&&!pend.back)status(good?'Bitte prüfen. Hat die Karte eine Rückseite? Oben «Rückseite scannen».':'Schlecht lesbar – näher fotografieren oder «Text scannen» nutzen.',6000);
@@ -562,7 +578,7 @@ $('#gal').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)scan(f,c
 $('#cam').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)scan(f,camTarget)};
 $('#torch').onclick=async()=>{const tr=stream&&stream.getVideoTracks()[0];if(!tr)return;torchOn=!torchOn;try{await tr.applyConstraints({advanced:[{torch:torchOn}]});$('#torch').classList.toggle('on',torchOn)}catch(e){torchOn=false}};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&stream)closeCam()});
-$('#parseBtn').onclick=()=>{const t=$('#pasteTxt').value;if(!t.trim())return;fill(parseText(t));lineMap();status('Felder ausgefüllt – bitte prüfen.')};
+$('#parseBtn').onclick=()=>{const t=$('#pasteTxt').value;if(!t.trim())return;$('#pasteTxt').value=columns(t);fill(parseText(t));lineMap();status('Felder ausgefüllt – bitte prüfen.')};
 $('#eCancel').onclick=closeEdit;
 $('#eSave').onclick=doSave;
 $('#eForm').onsubmit=e=>{e.preventDefault();doSave()};
