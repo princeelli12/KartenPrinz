@@ -124,6 +124,11 @@ main{padding:8px 0 calc(120px + env(safe-area-inset-bottom))}
 .li input{flex:1}
 .lnk{background:#0a66c2;color:#fff;border-color:#0a66c2}
 .hint{font-size:13px;color:var(--mut);margin:0}
+.lm{display:grid;grid-template-columns:minmax(0,1fr) 9.5em;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.lm span{overflow-wrap:anywhere;font-size:15px}
+.lm select{min-height:40px;padding:6px 8px}
+.lm.done span{color:var(--green);font-weight:600}
+#lineMap .hint{margin-top:12px}
 .meta{font-size:14px;color:var(--mut)}
 @media(max-width:480px){.form{grid-template-columns:minmax(0,1fr)}}
 </style>
@@ -134,7 +139,9 @@ main{padding:8px 0 calc(120px + env(safe-area-inset-bottom))}
   <div class="full" id="ePaste" hidden>
    <label>Text der Karte (z. B. per Live Text kopiert)<textarea id="pasteTxt" rows="5" placeholder="Hier einfügen …"></textarea></label>
    <button type="button" class="btn" id="parseBtn" style="margin-top:8px">Felder ausfüllen</button>
+   <div id="lineMap"></div>
   </div>
+  <label class="full">Titel<input name="titel" placeholder="z. B. Dr., Prof., MBA"></label>
   <label>Vorname<input name="vorname"></label>
   <label>Nachname<input name="nachname"></label>
   <label>Firma<input name="firma"></label>

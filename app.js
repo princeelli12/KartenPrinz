@@ -1,6 +1,6 @@
 {
 const $=s=>document.querySelector(s);
-const F=['vorname','nachname','firma','position','email','telefon','mobil','website','strasse','plz','ort','linkedin','tags','notiz'];
+const F=['titel','vorname','nachname','firma','position','email','telefon','mobil','website','strasse','plz','ort','linkedin','tags','notiz'];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const TJS='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.0/dist/';
 const TCORE='https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.0';
@@ -9,6 +9,7 @@ const urls=new Map();
 const status=t=>{$('#status').textContent=t||''};
 const fmtD=t=>t?new Date(t).toLocaleDateString('de-CH',{day:'2-digit',month:'2-digit',year:'numeric'}):'';
 const name=c=>[c.vorname,c.nachname].filter(Boolean).join(' ')||c.firma||'Ohne Namen';
+const fullName=c=>(c.vorname||c.nachname)?[c.titel,c.vorname,c.nachname].filter(Boolean).join(' '):name(c);
 const tagsOf=c=>String(c.tags||'').split(',').map(s=>s.trim()).filter(Boolean);
 const key=c=>(filt.sort==='firma'?(c.firma||c.nachname||c.vorname):(c.nachname||c.vorname||c.firma)||'').trim();
 function imgSrc(c){if(c.photo instanceof Blob){if(!urls.has(c.id))urls.set(c.id,URL.createObjectURL(c.photo));return urls.get(c.id)}return typeof c.photoData==='string'&&c.photoData.startsWith('data:image/')?c.photoData:''}
@@ -26,29 +27,106 @@ const toData=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result
 const fromData=async d=>(await fetch(d)).blob();
 
 /* ---------- text parsing ---------- */
-function parseText(t){
- const o={},lines=t.split(/\n+/).map(s=>s.trim()).filter(Boolean),used=new Set();
- const m=re=>{const r=t.match(re);return r?r[0].trim():''};
- o.email=m(/[\w.+-]+@[\w-]+\.[\w.-]+/);
- o.linkedin=m(/(https?:\/\/)?([\w]+\.)?linkedin\.com\/in\/[\w%-]+\/?/i);
- o.website=(t.match(/(https?:\/\/)?(www\.)?[\w-]+\.(ch|com|de|at|net|org|io|swiss|eu|li|fr|it)(\/[\w./-]*)?/gi)||[]).find(w=>!/linkedin|@/i.test(w)&&!(o.email&&o.email.includes(w.replace(/^https?:\/\//,''))))||'';
- const tels=[];lines.forEach((l,i)=>{const r=l.match(/(\+|00)?\d[\d\s().\/-]{7,}\d/);if(r&&!/@/.test(l)){const n=r[0].replace(/[\s().\/-]/g,'');tels.push({n:r[0].trim(),mob:/mob|mobile|natel|handy|cell|\bm[:.]/i.test(l)||/^(\+41|0041|0)7[5-9]/.test(n)||/^(\+49|0049|0)1[5-7]/.test(n)});used.add(i)}});
+function parseText(raw){
+ const o={};
+ // --- clean OCR noise ---
+ let t=raw.replace(/\r/g,'').replace(/[|¦]/g,' ').replace(/[“”„]/g,'"').replace(/[‘’]/g,"'")
+  .replace(/\s*(\(at\)|\[at\]| at )\s*/gi,'@').replace(/\s*@\s*/g,'@').replace(/(\w)\s*\.\s*(ch|com|de|at|net|org|swiss|li)\b/gi,'$1.$2');
+ const lines=t.split('\n').map(s=>s.replace(/\s{2,}/g,' ').trim()).filter(s=>s.replace(/[^A-Za-zÄÖÜäöüéèàç0-9]/g,'').length>=2);
+ const used=new Set();
+ const cap=s=>s.toLowerCase().replace(/(^|[\s-])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase());
+ // --- email, linkedin, website ---
+ const em=t.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/);o.email=em?em[0].replace(/[.,;:]$/,'').toLowerCase():'';
+ const li=t.match(/(https?:\/\/)?([\w]+\.)?linkedin\.com\/in\/[\w%-]+\/?/i);o.linkedin=li?li[0]:'';
+ const dom=o.email?o.email.split('@')[1]:'',domBase=dom?dom.split('.').slice(-2)[0]:'';
+ const free=/^(gmail|gmx|bluewin|hotmail|outlook|yahoo|icloud|me|web|sunrise|hispeed|protonmail)$/i.test(domBase);
+ const webs=(t.match(/\b(https?:\/\/)?(www\.)?[\w-]+(\.[\w-]+)*\.(ch|com|de|at|net|org|io|swiss|eu|li|fr|it|co)(\/[\w./-]*)?\b/gi)||[]).filter(w=>!/linkedin/i.test(w)&&!(o.email&&o.email.endsWith(w.replace(/^https?:\/\/(www\.)?/,'').toLowerCase())&&!/www/i.test(w)));
+ o.website=webs.find(w=>/www|https?:/i.test(w))||webs[0]||(dom&&!free?'www.'+dom:'');
+ lines.forEach((l,i)=>{if(/@|linkedin|www\.|https?:|\.(ch|com|de|swiss)\b/i.test(l)&&!/\d{4}\s+\p{L}/u.test(l))used.add(i)});
+ // --- phones ---
+ const tels=[];
+ lines.forEach((l,i)=>{
+  const re=/(?:\+|00)?\d[\d\s().\/-]{7,}\d/g;let r;
+  while((r=re.exec(l))){
+   const n=r[0].replace(/[^\d+]/g,'');if(n.replace(/\D/g,'').length<9)continue;
+   const before=l.slice(0,r.index).toLowerCase();
+   if(/fax|f\s*[:.]?\s*$/.test(before))continue;
+   const mob=/(mob|mobile|natel|handy|cell|\bm)\s*[:.]?\s*$/.test(before)||/^(\+41|0041|0)7[5-9]/.test(n)||/^(\+49|0049|0)1[5-7]/.test(n)||/^(\+43|0043|0)6[5-9]/.test(n);
+   tels.push({n:r[0].trim().replace(/^[^\d+]+/,''),mob});
+  }
+  if(/(?:\+|00)?\d[\d\s().\/-]{8,}\d/.test(l))used.add(i);
+ });
  const mob=tels.find(x=>x.mob),tel=tels.find(x=>!x.mob);o.mobil=mob?mob.n:'';o.telefon=tel?tel.n:'';
- lines.forEach((l,i)=>{const r=l.match(/\b(?:CH-|D-|A-)?(\d{4,5})\s+([A-ZÄÖÜ][\wÄÖÜäöüéè.\- ]+)/);if(r&&!o.plz&&!used.has(i)){o.plz=r[1];o.ort=r[2].trim();used.add(i);const p=lines[i-1];if(p&&/\d/.test(p)&&!used.has(i-1)&&!/@|\+/.test(p)){o.strasse=p;used.add(i-1)}}});
- lines.forEach((l,i)=>{if(/@|linkedin|www\.|https?:/i.test(l))used.add(i)});
- const fi=lines.findIndex((l,i)=>!used.has(i)&&/\b(AG|GmbH|SA|Sàrl|Ltd|Inc|KG|LLC|S\.A\.|Group|Holding)\b/.test(l));if(fi>=0){o.firma=lines[fi];used.add(fi)}
- const ni=lines.findIndex((l,i)=>!used.has(i)&&/^[A-ZÄÖÜ][a-zäöüéèë'-]+(\s[A-ZÄÖÜ][a-zäöüéèë'.-]+){1,2}$/.test(l)&&!/\d/.test(l));
- if(ni>=0){const p=lines[ni].split(/\s+/);o.vorname=p.slice(0,-1).join(' ');o.nachname=p.at(-1);used.add(ni);const nx=lines[ni+1];if(nx&&!used.has(ni+1)&&!/\d/.test(nx)){o.position=nx;used.add(ni+1)}}
- if(!o.firma){const r=lines.findIndex((l,i)=>!used.has(i)&&!/\d/.test(l)&&l.length>2);if(r>=0)o.firma=lines[r]}
+ // --- address ---
+ lines.forEach((l,i)=>{
+  if(o.plz||used.has(i))return;
+  const r=l.match(/(?:^|[\s,])(?:CH|D|A|FL)?-?\s?(\d{4,5})\s+(\p{Lu}[\p{L}.\- ]{1,30})/u);if(!r)return;
+  o.plz=r[1];o.ort=r[2].replace(/\s+(Schweiz|Switzerland|Suisse|Deutschland|Germany)$/i,'').trim();used.add(i);
+  const pre=l.slice(0,r.index).replace(/[,\s]+$/,'');
+  if(/\p{L}.*\d|\d.*\p{L}/u.test(pre))o.strasse=pre;
+  else{const p=lines[i-1];if(p&&!used.has(i-1)&&/\d/.test(p)&&/(str|weg|gasse|platz|allee|ring|rain|matt|hof|strasse|straße|rue|via|\d+[a-z]?$)/i.test(p)){o.strasse=p;used.add(i-1)}}
+ });
+ if(!o.strasse){const si=lines.findIndex((l,i)=>!used.has(i)&&/\p{L}{3,}.*(str\.?|strasse|straße|weg|gasse|platz|allee|ring|rue|via)\s*\d+/iu.test(l));if(si>=0){o.strasse=lines[si];used.add(si)}}
+ // --- position (keywords) ---
+ const POS=/\b(ceo|cfo|cto|coo|cmo|founder|gründer|inhaber\w*|owner|geschäftsführer\w*|direktor\w*|director|head|leiter\w*|leitung|manager\w*|managerin|verkauf\w*|sales|marketing|einkauf\w*|buyer|category|brand|key account|account|consultant|berater\w*|partner\w*|assistent\w*|assistant|specialist|spezialist\w*|projekt\w*|project|ingenieur\w*|engineer|officer|präsident\w*|president|vice|vp|mitglied|senior|junior|team ?lead\w*|koordinator\w*|coordinator|verantwortlich\w*|referent\w*|analyst\w*|chef\w*)\b/i;
+ // --- company ---
+ const LEGAL=/\b(AG|GmbH|SA|Sàrl|S\.à r\.l\.|Ltd|Inc|KG|LLC|S\.A\.|SE|Group|Gruppe|Holding|Genossenschaft|Stiftung|Verein|& Co)\b/;
+ const dk=domBase.replace(/[^a-z0-9]/g,'');
+ let fi=domBase&&!free&&dk.length>=3?lines.findIndex((l,i)=>!used.has(i)&&!/\d{3}/.test(l)&&l.toLowerCase().replace(/[^a-z0-9]/g,'').includes(dk)):-1;
+ if(fi<0)fi=lines.findIndex((l,i)=>!used.has(i)&&LEGAL.test(l)&&!/\d{3}/.test(l));
+ if(fi>=0){o.firma=lines[fi];used.add(fi)}
+ // --- name ---
+ const local=o.email?o.email.split('@')[0].toLowerCase().split(/[._-]/).filter(x=>x.length>1):[];
+ const TT=/^((?:prof\.?|dr\.?(?:\s?(?:med|phil|iur|oec|rer\.?\s?nat|sc\.?\s?nat|h\.?\s?c)\.?)*|dipl\.?[\s-]?[\p{L}.-]*|lic\.?\s?(?:iur|oec|phil)?\.?|mag\.?|ing\.?)\s+)+/iu;
+ const DEG=/^((?:MSc|BSc|MBA|EMBA|MAS|CAS|DAS|MA|BA|PhD|LL\.?M\.?|BBA|eidg\.?\s?dipl\.?[\p{L}\s.-]*|dipl\.?[\p{L}\s.-]*FH)[\s,]*)+$/iu;
+ const isName=l=>{const w=l.replace(/,.*$/,'').replace(TT,'').trim().split(/\s+/);return w.length>=2&&w.length<=4&&!/\d|@/.test(l)&&!POS.test(l.replace(/,.*$/,''))&&!LEGAL.test(l)&&w.every(x=>/^[\p{Lu}][\p{L}'.-]*$/u.test(x))};
+ let ni=-1;
+ const fold=s=>s.toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').normalize('NFD').replace(/[̀-ͯ]/g,'');
+ if(local.length)ni=lines.findIndex((l,i)=>{const h=l.replace(/,.*$/,'').trim(),w=h.split(/\s+/).length;return !used.has(i)&&!/\d|@/.test(h)&&w>=2&&w<=4&&local.some(q=>fold(h).includes(fold(q)))});
+ if(ni<0)ni=lines.findIndex((l,i)=>!used.has(i)&&isName(l));
+ if(ni>=0){
+  const head=lines[ni].replace(/,.*$/,'').trim(),tm=head.match(TT);
+  let n=head.replace(TT,'').trim();
+  const tit=[];if(tm)tit.push(tm[0].trim());
+  if(n===n.toUpperCase())n=cap(n);
+  const p=n.split(/\s+/);o.vorname=p.slice(0,-1).join(' ');o.nachname=p.at(-1);used.add(ni);
+  const after=lines[ni].split(',').slice(1).map(s=>s.trim()).filter(Boolean);
+  const deg=after.filter(s=>DEG.test(s)),rest=after.filter(s=>!DEG.test(s));tit.push(...deg);
+  if(rest.length)o.position=rest.join(', ');
+  if(tit.length)o.titel=tit.join(', ');
+ }else if(local.length>=2){o.vorname=cap(local[0]);o.nachname=cap(local.at(-1))}
+ // --- position ---
+ if(!o.position){let pi=lines.findIndex((l,i)=>!used.has(i)&&POS.test(l)&&!/@|\d{3}/.test(l));
+  if(pi<0&&ni>=0&&lines[ni+1]&&!used.has(ni+1)&&!/\d/.test(lines[ni+1]))pi=ni+1;
+  if(pi>=0){o.position=lines[pi];used.add(pi)}}
+ // --- company fallback ---
+ if(!o.firma){
+  if(domBase&&!free)o.firma=dk.length<=4?domBase.toUpperCase():cap(domBase);
+  else{const r=lines.findIndex((l,i)=>!used.has(i)&&!/\d/.test(l)&&l.length>2);if(r>=0)o.firma=lines[r]}
+ }
+ for(const k in o)if(typeof o[k]==='string')o[k]=o[k].trim();
  return o;
 }
+
+/* ---------- photo prep for OCR: upscale, grayscale, Otsu threshold ---------- */
+function prep(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{
+ const W=im.naturalWidth,H=im.naturalHeight,s=Math.min(2400/Math.max(W,H),3),cv=document.createElement('canvas');cv.width=Math.round(W*s);cv.height=Math.round(H*s);
+ const x=cv.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(u);
+ const d=x.getImageData(0,0,cv.width,cv.height),px=d.data,n=px.length/4,g=new Uint8Array(n),hist=new Array(256).fill(0);
+ for(let i=0;i<n;i++){const v=(px[i*4]*.299+px[i*4+1]*.587+px[i*4+2]*.114)|0;g[i]=v;hist[v]++}
+ let sum=0;for(let i=0;i<256;i++)sum+=i*hist[i];let sB=0,wB=0,best=0,th=128;
+ for(let i=0;i<256;i++){wB+=hist[i];if(!wB)continue;const wF=n-wB;if(!wF)break;sB+=i*hist[i];const mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*(mB-mF)**2;if(v>best){best=v;th=i}}
+ let dark=0;for(let i=0;i<n;i++)if(g[i]<th)dark++;const inv=dark>n/2;
+ for(let i=0;i<n;i++){let v=g[i]<th?0:255;if(inv)v=255-v;px[i*4]=px[i*4+1]=px[i*4+2]=v}
+ x.putImageData(d,0,0);cv.toBlob(b=>b?res(b):rej(new Error('Bild')),'image/png')};im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('Bild'))};im.src=u})}
 
 /* ---------- OCR (Tesseract, runs on the iPhone) ---------- */
 function loadScript(u){return new Promise((res,rej)=>{if(window.Tesseract)return res();const s=document.createElement('script');s.src=u;s.onload=res;s.onerror=()=>rej(new Error('Texterkennung konnte nicht geladen werden'));document.head.append(s)})}
 async function getOcr(){
  if(ocr)return ocr;
  await loadScript(TJS+'tesseract.min.js');
- ocr=await Tesseract.createWorker(['deu','eng'],1,{workerPath:TJS+'worker.min.js',corePath:TCORE,logger:m=>{if(m.status&&m.status.includes('load'))status('Texterkennung wird vorbereitet … '+Math.round((m.progress||0)*100)+' %');else if(m.status==='recognizing text')status('Karte wird gelesen … '+Math.round((m.progress||0)*100)+' %')}});
+ ocr=await Tesseract.createWorker(['deu','eng','fra'],1,{workerPath:TJS+'worker.min.js',corePath:TCORE,logger:m=>{if(m.status&&m.status.includes('load'))status('Texterkennung wird vorbereitet … '+Math.round((m.progress||0)*100)+' %');else if(m.status==='recognizing text')status('Karte wird gelesen … '+Math.round((m.progress||0)*100)+' %')}});
+ try{await ocr.setParameters({preserve_interword_spaces:'1',user_defined_dpi:'300'})}catch(e){}
  return ocr;
 }
 
@@ -86,13 +164,26 @@ function render(){
  $('#list').innerHTML=h;
 }
 
+/* ---------- assign recognised lines to fields ---------- */
+const MAP=[['','Zuordnen …'],['name','Name (ganz)'],['titel','Titel'],['vorname','Vorname'],['nachname','Nachname'],['firma','Firma'],['position','Position'],['email','E-Mail'],['telefon','Telefon'],['mobil','Mobile'],['website','Website'],['strasse','Strasse'],['plzort','PLZ + Ort'],['linkedin','LinkedIn'],['notiz','Zu Notizen']];
+function lineMap(){
+ const ls=$('#pasteTxt').value.split('\n').map(s=>s.trim()).filter(Boolean);
+ $('#lineMap').innerHTML=ls.length?'<p class="hint">Falsch zugeordnet? Zeile einem Feld zuweisen:</p>'+ls.map((l,i)=>'<div class="lm"><span>'+esc(l)+'</span><select data-i="'+i+'" aria-label="Feld für Zeile">'+MAP.map(m=>'<option value="'+m[0]+'">'+m[1]+'</option>').join('')+'</select></div>').join(''):'';
+ $('#lineMap').onchange=e=>{const s=e.target;if(s.tagName!=='SELECT'||!s.value)return;const l=ls[+s.dataset.i],f=$('#eForm');
+  if(s.value==='name'){const tm=l.match(/^((?:prof\.?|dr\.?|dipl\.?\S*|lic\.?|mag\.?)\s+)+/i);const n=l.replace(/^((?:prof\.?|dr\.?|dipl\.?\S*|lic\.?|mag\.?)\s+)+/i,'').trim().split(/\s+/);if(tm)f.titel.value=tm[0].trim();f.vorname.value=n.slice(0,-1).join(' ');f.nachname.value=n.at(-1)||''}
+  else if(s.value==='plzort'){const r=l.match(/(\d{4,5})\s+(.+)/);if(r){f.plz.value=r[1];f.ort.value=r[2].trim()}else f.ort.value=l}
+  else if(s.value==='notiz')f.notiz.value=[f.notiz.value,l].filter(Boolean).join('\n');
+  else f[s.value].value=l;
+  liHref();s.closest('.lm').classList.add('done')};
+}
+
 /* ---------- edit sheet ---------- */
 function liHref(){const f=$('#eForm');const k=[f.vorname.value,f.nachname.value,f.firma.value].filter(Boolean).join(' ');$('#liSearch').href=k?'https://www.linkedin.com/search/results/people/?keywords='+encodeURIComponent(k):'https://www.linkedin.com/'}
 function fill(o){const f=$('#eForm');for(const k of F)if(o[k]!=null&&o[k]!=='')f[k].value=o[k];liHref()}
 function openEdit(c,{paste=false,text=''}={}){
  cur=c?{...c}:{id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),createdAt:Date.now()};
  const f=$('#eForm');f.reset();fill(cur);
- $('#ePaste').hidden=!paste;$('#pasteTxt').value=text;
+ $('#ePaste').hidden=!paste;$('#pasteTxt').value=text;$('#lineMap').innerHTML='';
  $('#eT').textContent=c?'Bearbeiten':'Neuer Kontakt';
  $('#eDate').textContent='Ablagedatum: '+fmtD(cur.createdAt);
  const src=photoUrl||imgSrc(cur);
@@ -122,7 +213,7 @@ function openView(id){
  const tel=v=>v?'tel:'+v.replace(/[^\d+]/g,''):'';
  const src=imgSrc(c),ts=tagsOf(c);
  $('#vBody').innerHTML=(src?'<img class="photo" alt="Foto der Visitenkarte" src="'+esc(src)+'">':'')+
-  '<div><h3>'+esc(name(c))+'</h3><p class="pos">'+esc([c.position,c.firma].filter(Boolean).join(' · '))+'</p></div>'+
+  '<div><h3>'+esc(fullName(c))+'</h3><p class="pos">'+esc([c.position,c.firma].filter(Boolean).join(' · '))+'</p></div>'+
   (ts.length?'<div class="tg">'+ts.map(t=>'<span>'+esc(t)+'</span>').join('')+'</div>':'')+
   '<dl class="kv">'+row('E-Mail',c.email,c.email?'mailto:'+c.email:'')+row('Telefon',c.telefon,tel(c.telefon))+row('Mobile',c.mobil,tel(c.mobil))+row('Website',c.website,web)+row('Adresse',[c.strasse,[c.plz,c.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '))+row('LinkedIn',li?'Profil öffnen':'',li)+row('Notizen',c.notiz)+row('Abgelegt',fmtD(c.createdAt))+'</dl>'+
   '<div class="dact">'+(li?'':'<a class="btn lnk" target="_blank" rel="noopener" href="https://www.linkedin.com/search/results/people/?keywords='+encodeURIComponent([c.vorname,c.nachname,c.firma].filter(Boolean).join(' '))+'">Auf LinkedIn suchen</a>')+'<button class="btn" id="vVcf">Zu Kontakten (.vcf)</button><button class="btn" id="vCopy">Daten kopieren</button><button class="btn del" id="vDel">Löschen</button></div>'+
@@ -137,8 +228,8 @@ function openView(id){
 
 /* ---------- export ---------- */
 const ve=v=>String(v||'').replace(/\\/g,'\\\\').replace(/\n/g,'\\n').replace(/([,;])/g,'\\$1');
-function vcard(c){return['BEGIN:VCARD','VERSION:3.0','N:'+ve(c.nachname)+';'+ve(c.vorname)+';;;','FN:'+ve(name(c)),c.firma&&'ORG:'+ve(c.firma),c.position&&'TITLE:'+ve(c.position),c.email&&'EMAIL;TYPE=INTERNET,WORK:'+ve(c.email),c.telefon&&'TEL;TYPE=WORK,VOICE:'+ve(c.telefon),c.mobil&&'TEL;TYPE=CELL:'+ve(c.mobil),c.website&&'URL:'+ve(c.website),c.linkedin&&'X-SOCIALPROFILE;TYPE=linkedin:'+ve(c.linkedin),(c.strasse||c.ort||c.plz)&&'ADR;TYPE=WORK:;;'+ve(c.strasse)+';'+ve(c.ort)+';;'+ve(c.plz)+';',(c.notiz||c.tags)&&'NOTE:'+ve([c.notiz,c.tags&&'Tags: '+c.tags,'Abgelegt: '+fmtD(c.createdAt)].filter(Boolean).join(' | ')),'END:VCARD'].filter(Boolean).join('\r\n')}
-const plain=c=>[name(c),c.position,c.firma,c.email,c.telefon,c.mobil,c.website,[c.strasse,[c.plz,c.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '),c.linkedin].filter(Boolean).join('\n');
+function vcard(c){return['BEGIN:VCARD','VERSION:3.0','N:'+ve(c.nachname)+';'+ve(c.vorname)+';;'+ve(c.titel)+';','FN:'+ve(fullName(c)),c.firma&&'ORG:'+ve(c.firma),c.position&&'TITLE:'+ve(c.position),c.email&&'EMAIL;TYPE=INTERNET,WORK:'+ve(c.email),c.telefon&&'TEL;TYPE=WORK,VOICE:'+ve(c.telefon),c.mobil&&'TEL;TYPE=CELL:'+ve(c.mobil),c.website&&'URL:'+ve(c.website),c.linkedin&&'X-SOCIALPROFILE;TYPE=linkedin:'+ve(c.linkedin),(c.strasse||c.ort||c.plz)&&'ADR;TYPE=WORK:;;'+ve(c.strasse)+';'+ve(c.ort)+';;'+ve(c.plz)+';',(c.notiz||c.tags)&&'NOTE:'+ve([c.notiz,c.tags&&'Tags: '+c.tags,'Abgelegt: '+fmtD(c.createdAt)].filter(Boolean).join(' | ')),'END:VCARD'].filter(Boolean).join('\r\n')}
+const plain=c=>[fullName(c),c.position,c.firma,c.email,c.telefon,c.mobil,c.website,[c.strasse,[c.plz,c.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '),c.linkedin].filter(Boolean).join('\n');
 const fileName=c=>name(c).replace(/[^\wäöüÄÖÜ -]/g,'').trim()||'Kontakt';
 async function save(fn,data,type){
  const file=new File([data],fn,{type});
@@ -152,11 +243,17 @@ async function scan(file){
  $('#scanBtn').disabled=true;status('Karte wird gelesen …');
  try{
   const w=await getOcr();
-  const img=await shrink(file,1800,.9,true);
-  const {data}=await w.recognize(img);
-  const text=(data&&data.text||'').trim();
+  // two passes: plain grayscale and high-contrast black/white; keep the one with more usable text
+  const score=t=>(t.match(/[\p{L}\d@+]/gu)||[]).length-(t.match(/[^\p{L}\d\s@+.,:\/()&'-]/gu)||[]).length*3;
+  status('Karte wird gelesen …');
+  const read=async img=>{const {data}=await w.recognize(img,{},{text:true,blocks:true});
+   if(data&&Array.isArray(data.blocks)&&data.blocks.length)return data.blocks.map(b=>(b.paragraphs||[]).map(p=>(p.lines||[]).map(l=>(l.text||'').trim()).filter(Boolean).join('\n')).join('\n')).join('\n\n');
+   return data&&data.text||''};
+  const r1=await read(await shrink(file,2400,.92,true));
+  const r2=await read(await prep(file));
+  const text=(score(r2)>score(r1)?r2:r1).trim();
   status(text?'Bitte kurz prüfen und speichern.':'Kein Text erkannt – bitte Text einfügen oder manuell ausfüllen.');
-  openEdit(null,{paste:true,text});if(text)fill(parseText(text));
+  openEdit(null,{paste:true,text});if(text){fill(parseText(text));lineMap()}
  }catch(e){
   status((navigator.onLine?'':'Offline: ')+'Automatisches Lesen nicht möglich – bitte Text per Live Text einfügen oder manuell ausfüllen.');
   openEdit(null,{paste:true});
@@ -168,7 +265,7 @@ async function scan(file){
 $('#scanBtn').onclick=()=>$('#cam').click();
 $('#cam').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)scan(f)};
 $('#pasteBtn').onclick=()=>{photoBlob=null;photoUrl='';openEdit(null,{paste:true})};
-$('#parseBtn').onclick=()=>{const t=$('#pasteTxt').value;if(!t.trim())return;fill(parseText(t));status('Felder ausgefüllt – bitte prüfen.')};
+$('#parseBtn').onclick=()=>{const t=$('#pasteTxt').value;if(!t.trim())return;fill(parseText(t));lineMap();status('Felder ausgefüllt – bitte prüfen.')};
 $('#eCancel').onclick=closeEdit;
 $('#eSave').onclick=doSave;
 $('#eForm').onsubmit=e=>{e.preventDefault();doSave()};
