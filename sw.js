@@ -1,7 +1,7 @@
-const V='vk-v3';
-const APP=['./','./index.html','./app.js','./manifest.json','./icon-180.png','./icon-192.png','./icon-512.png'];
+const V='vk-v6';
+const APP=['./','./index.html','./app.js','./qr.js','./manifest.json','./icon-180.png','./icon-192.png','./icon-512.png'];
 const T='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.0/dist/',C='https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.0/';
-const OCR=[T+'tesseract.min.js',T+'worker.min.js',C+'tesseract-core-simd-lstm.wasm.js',C+'tesseract-core-lstm.wasm.js',
+const OCR=['https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js',T+'tesseract.min.js',T+'worker.min.js',C+'tesseract-core-simd-lstm.wasm.js',C+'tesseract-core-lstm.wasm.js',
  'https://cdn.jsdelivr.net/npm/@tesseract.js-data/deu/4.0.0_best_int/deu.traineddata.gz',
  'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz',
  'https://cdn.jsdelivr.net/npm/@tesseract.js-data/fra/4.0.0_best_int/fra.traineddata.gz'];
