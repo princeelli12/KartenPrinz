@@ -342,9 +342,21 @@ a.kv span{color:var(--navy)}
 <input type="file" id="cam" accept="image/*" capture="environment" hidden>
 <input type="file" id="gal" accept="image/*" hidden>
 <div id="status" role="status"></div>
-<script src="qr.js"></script>
+<style>
+#msheet{position:fixed;inset:0;z-index:50;display:none;background:rgba(0,0,0,.45);align-items:flex-end}
+#msheet.on{display:flex}
+#msheet .ms{width:100%;max-width:560px;margin:0 auto;padding:.8rem .8rem calc(.8rem + env(safe-area-inset-bottom));display:grid;gap:.5rem}
+#msheet .grp{background:var(--card);border-radius:1rem;overflow:hidden}
+#msheet .grp p{margin:0;padding:.8rem;text-align:center;color:var(--mut);font-size:.88rem;border-bottom:1px solid var(--line)}
+#msheet a,#msheet button{display:flex;align-items:center;justify-content:center;gap:.6rem;min-height:3.3rem;width:100%;border:0;border-bottom:1px solid var(--line);background:none;font-size:1.1rem;color:var(--navy);text-decoration:none;font-weight:600}
+@media (prefers-color-scheme:dark){#msheet a,#msheet button{color:var(--gold2)}}
+#msheet .grp a:last-child{border-bottom:0}
+#msheet #msClose{border:0;border-radius:1rem;background:var(--card);font-weight:700}
+</style>
+<div id="msheet" role="dialog" aria-label="Adresse öffnen mit"><div class="ms"><div class="grp"><p id="msAddr">Adresse öffnen mit</p><a id="msGoogle" target="_blank" rel="noopener">Google Maps</a><a id="msApple" target="_blank" rel="noopener">Apple Karten</a><a id="msWaze" target="_blank" rel="noopener">Waze</a></div><button id="msClose">Abbrechen</button></div></div>
+<script src="qr.js?v=10"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js" defer></script>
-<script src="app.js"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>

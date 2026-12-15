@@ -14,7 +14,14 @@ function columns(raw){
  const segs=[];let maxLen=0;
  for(const l of L){maxLen=Math.max(maxLen,l.length);const re=/\S+(?: {1,2}\S+)*/g;let m;const parts=[];while((m=re.exec(l)))parts.push({t:m[0],x:m.index});segs.push(parts)}
  const multi=segs.filter(p=>p.length>1).length;
- if(multi<2)return L.map(l=>l.replace(/\s{2,}/g,' ').trim()).filter(l=>/[\p{L}\d]/u.test(l)).join('\n');
+ if(multi<2){
+  const left=[],right=[],RX=/\s+(?=(?:Telefon|Tel\.?|Phone|Mobile?|Natel|Handy|Fax|E-?Mail|Web)\b|(?:\+|00)\d|[\w.+-]+@[\w-]+\.|www\.|[wv]{2,4}\w{0,2}\.\w|[\w-]+\.(?:ch|com|de|at|net|org|swiss|li|eu|io)\b|https?:|\d{4,5}\s+\p{Lu})/u;
+  for(let l of L){l=l.replace(/\s{2,}/g,' ').trim();if(!/[\p{L}\d]/u.test(l))continue;
+   const m=l.match(RX);
+   if(m&&m.index>0){const lp=l.slice(0,m.index).trim(),rp=l.slice(m.index).trim();if(/[\p{L}\d]/u.test(lp))left.push(lp);right.push(rp)}
+   else(right.length&&left.length&&/@|www\.|\+\d|^\d{4,5}\s/.test(l)?right:left).push(l)}
+  return right.length?left.join('\n')+'\n\n'+right.join('\n'):left.join('\n');
+ }
  // column boundary: smallest x of a right-hand part on multi-part lines
  const xs=segs.filter(p=>p.length>1).map(p=>p[p.length-1].x).sort((a,b)=>a-b);
  const cut=Math.max(8,xs[Math.floor(xs.length/4)]-4);
@@ -67,12 +74,15 @@ function parseText(raw){
  });
  if(!o.strasse){const si=lines.findIndex((l,i)=>!used.has(i)&&/\p{L}{3,}.*(str\.?|strasse|straße|weg|gasse|platz|allee|ring|rue|via)\s*\d+/iu.test(l));if(si>=0){o.strasse=lines[si];used.add(si)}}
  // --- position (keywords) ---
+ const POS2=/(leiter|leiterin|leitung|manager|managerin|berater|beraterin|verantwortliche?r?|assistent|assistentin|direktor|direktorin|ingenieur|spezialist|koordinator|referent|analyst|verkäufer|disponent|techniker|sachbearbeiter|mitarbeiter|inhaber|geschäftsführer|vertreter|betreuer|chef|chefin)(in)?\b/i;
  const POS=/\b(ceo|cfo|cto|coo|cmo|founder|gründer|inhaber\w*|owner|geschäftsführer\w*|direktor\w*|director|head|leiter\w*|leitung|manager\w*|managerin|verkauf\w*|sales|marketing|einkauf\w*|buyer|category|brand|key account|account|consultant|berater\w*|partner\w*|assistent\w*|assistant|specialist|spezialist\w*|projekt\w*|project|ingenieur\w*|engineer|officer|präsident\w*|president|vice|vp|mitglied|senior|junior|team ?lead\w*|koordinator\w*|coordinator|verantwortlich\w*|referent\w*|analyst\w*|chef\w*)\b/i;
  // --- company ---
  const LEGAL=/\b(AG|GmbH|SA|Sàrl|S\.à r\.l\.|Ltd|Inc|KG|LLC|S\.A\.|SE|Group|Gruppe|Holding|Genossenschaft|Stiftung|Verein|& Co)\b/;
  const dk=domBase.replace(/[^a-z0-9]/g,'');
  let fi=domBase&&!free&&dk.length>=3?lines.findIndex((l,i)=>!used.has(i)&&!/\d{3}/.test(l)&&l.toLowerCase().replace(/[^a-z0-9]/g,'').includes(dk)):-1;
  if(fi<0)fi=lines.findIndex((l,i)=>!used.has(i)&&LEGAL.test(l)&&!/\d{3}/.test(l));
+ let pre='';
+ if(fi>=0&&dk.length>=3){const ws=lines[fi].split(/\s+/),wi=ws.findIndex(w=>w.toLowerCase().replace(/[^a-z0-9]/g,'').includes(dk));if(wi>0){pre=ws.slice(0,wi).join(' ');lines[fi]=ws.slice(wi).join(' ');if(lines[fi+1]&&lines[fi+1].startsWith(pre+' '))lines[fi+1]=lines[fi+1].slice(pre.length+1)}}
  if(fi>=0){o.firma=lines[fi];used.add(fi);const nx=lines[fi+1],pv=lines[fi-1];
   if(nx&&!used.has(fi+1)&&!/\d|@/.test(nx)&&(/(\bund|&|-|,)$/i.test(o.firma)||LEGAL.test(nx)&&!LEGAL.test(o.firma))){o.firma+=' '+nx;used.add(fi+1)}
   else if(pv&&!used.has(fi-1)&&!/\d|@/.test(pv)&&/(\bund|&|-)$/i.test(pv)){o.firma=pv+' '+o.firma;used.add(fi-1)}}
@@ -80,7 +90,7 @@ function parseText(raw){
  const local=o.email?o.email.split('@')[0].toLowerCase().split(/[._-]/).filter(x=>x.length>1):[];
  const TT=/^((?:prof\.?|dr\.?(?:\s?(?:med|phil|iur|oec|rer\.?\s?nat|sc\.?\s?nat|h\.?\s?c)\.?)*|dipl\.?[\s-]?[\p{L}.-]*|lic\.?\s?(?:iur|oec|phil)?\.?|mag\.?|ing\.?)\s+)+/iu;
  const DEG=/^((?:MSc|BSc|MBA|EMBA|MAS|CAS|DAS|MA|BA|PhD|LL\.?M\.?|BBA|eidg\.?\s?dipl\.?[\p{L}\s.-]*|dipl\.?[\p{L}\s.-]*FH)[\s,]*)+$/iu;
- const isName=l=>{const w=l.replace(/,.*$/,'').replace(TT,'').trim().split(/\s+/);return w.length>=2&&w.length<=4&&!/\d|@/.test(l)&&!POS.test(l.replace(/,.*$/,''))&&!LEGAL.test(l)&&w.every(x=>/^[\p{Lu}][\p{L}'.-]*$/u.test(x))};
+ const isName=l=>{const w=l.replace(/,.*$/,'').replace(TT,'').trim().split(/\s+/);return w.length>=2&&w.length<=4&&!/\d|@/.test(l)&&!POS.test(l.replace(/,.*$/,''))&&!POS2.test(l.replace(/,.*$/,''))&&!LEGAL.test(l)&&w.every(x=>/^[\p{Lu}][\p{L}'.-]*$/u.test(x))};
  let ni=-1;
  const fold=s=>s.toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').normalize('NFD').replace(/[̀-ͯ]/g,'');
  if(local.length)ni=lines.findIndex((l,i)=>{const h=l.replace(/,.*$/,'').trim(),w=h.split(/\s+/).length;return !used.has(i)&&!/\d|@/.test(h)&&w>=2&&w<=4&&local.some(q=>fold(h).includes(fold(q)))});
@@ -97,7 +107,7 @@ function parseText(raw){
   if(tit.length)o.titel=tit.join(', ');
  }else if(local.length>=2){o.vorname=cap(local[0]);o.nachname=cap(local.at(-1))}
  // --- position ---
- if(!o.position){let pi=lines.findIndex((l,i)=>!used.has(i)&&POS.test(l)&&!/@|\d{3}/.test(l));
+ if(!o.position){let pi=lines.findIndex((l,i)=>!used.has(i)&&(POS.test(l)||POS2.test(l))&&!/@|\d{3}/.test(l)&&!LEGAL.test(l));
   if(pi<0&&ni>=0&&lines[ni+1]&&!used.has(ni+1)&&!/\d/.test(lines[ni+1]))pi=ni+1;
   if(pi>=0){o.position=lines[pi];used.add(pi);const nx=lines[pi+1];if(nx&&!used.has(pi+1)&&!/\d|@/.test(nx)&&nx.split(/\s+/).length<=3&&!LEGAL.test(nx)&&!isName(nx)){o.position+=' '+nx;used.add(pi+1)}}}
  // --- company fallback ---
@@ -281,6 +291,7 @@ function render(){
  else{const g=new Map();for(const c of r){const L=(key(c)[0]||'#').toUpperCase().normalize('NFD')[0],LL=/[A-Z]/.test(L)?L:'#';if(!g.has(LL))g.set(LL,[]);g.get(LL).push(c)}
   for(const [L,list] of g)h+='<div class="sec">'+L+'</div><div class="box">'+list.map(rowHtml).join('')+'</div>'}
  $('#list').innerHTML=h;
+ if(view==='map')drawMap(false);
 }
 
 /* ================= edit sheet ================= */
@@ -331,7 +342,7 @@ async function doSave(){
   if(pend.front)cur.photo=pend.front.size>450000?await shrink(pend.front,1100,.78):pend.front,delete cur.photoData;
   if(pend.back)cur.photoBack=pend.back.size>450000?await shrink(pend.back,1100,.78):pend.back;
   cur.updatedAt=Date.now();
-  const saved=cur;await saveCard(saved);status('Gespeichert: '+fullName(saved));closeEdit();
+  const saved=cur;await saveCard(saved);setTimeout(geoQueue,500);status('Gespeichert: '+fullName(saved));closeEdit();
  }catch(e){status('Speichern fehlgeschlagen: '+(e.message||e))}
  $('#eSave').disabled=false;
 }
@@ -376,7 +387,15 @@ const IC={
 const PIN='<span class="map"><svg viewBox="0 0 24 24" fill="#14274a"><path d="M12 22s-7-6.4-7-12a7 7 0 0 1 14 0c0 5.6-7 12-7 12z"/><circle cx="12" cy="10" r="2.6" fill="#e6c97f"/></svg></span>';
 const kv=(icon,label,val,link,ext)=>val?(link?'<a class="kv" href="'+esc(link)+'"'+(ext?' target="_blank" rel="noopener"':'')+'>':'<div class="kv">')+(icon||'')+'<div><small>'+label+'</small><span>'+esc(val)+'</span></div>'+(link?'</a>':'</div>'):'';
 const grp=h=>h?'<div class="box">'+h+'</div>':'';
-const mapsHref=c=>'https://maps.apple.com/?q='+encodeURIComponent([c.strasse,[c.plz,c.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '));
+function openMaps(c){
+ const q=encodeURIComponent(addrQ(c)),g=c.geo&&c.geo.lat!=null?c.geo:null;
+ $('#msAddr').textContent=addrQ(c);
+ $('#msGoogle').href='https://www.google.com/maps/search/?api=1&query='+q;
+ $('#msApple').href='https://maps.apple.com/?q='+q;
+ $('#msWaze').href=g?'https://waze.com/ul?ll='+g.lat+','+g.lon+'&navigate=yes':'https://waze.com/ul?q='+q+'&navigate=yes';
+ $('#msheet').classList.add('on');
+}
+const mapsHref=c=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent([c.strasse,[c.plz,c.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '));
 function openView(id){
  const c=cards.find(x=>x.id===id);if(!c)return;cur=c;
  const web=href(c.website),li=href(c.linkedin),fr=blobUrl(c,'f'),bk=blobUrl(c,'b'),ts=tagsOf(c),addr=[c.strasse,[c.plz,c.ort].filter(Boolean).join(' ')].filter(Boolean).join('\n');
@@ -384,10 +403,10 @@ function openView(id){
  const callN=c.mobil||c.telefon;
  let h='<div class="hero"><div class="bigav">'+esc(ini(c))+'</div><h3 id="vName">'+esc(fullName(c))+'</h3>'+(sub?'<p>'+esc(sub)+'</p>':'')+'</div>';
  if(fr||bk)h+='<button class="pill" id="pPhoto" aria-expanded="false">'+IC.card+'Visitenkarte'+IC.chev+'</button><div class="photo" id="photoBox"><img id="phImg" alt="Foto der Visitenkarte" src="'+esc(fr||bk)+'">'+(fr&&bk?'<div class="flip"><button class="on" data-s="'+esc(fr)+'">Vorderseite</button><button data-s="'+esc(bk)+'">Rückseite</button></div>':'')+'</div>';
- h+='<div class="quick">'+(callN?'<a class="qb" href="'+esc(telHref(callN))+'"><i>'+IC.tel+'</i>Anrufen</a>':'')+(c.email?'<a class="qb" href="mailto:'+esc(c.email)+'"><i>'+IC.mail+'</i>E-Mail</a>':'')+(web?'<a class="qb" href="'+esc(web)+'" target="_blank" rel="noopener"><i>'+IC.web+'</i>Website</a>':'')+(addr?'<a class="qb" href="'+esc(mapsHref(c))+'" target="_blank" rel="noopener"><i>'+IC.map+'</i>Karte</a>':'')+'</div>';
+ h+='<div class="quick">'+(callN?'<a class="qb" href="'+esc(telHref(callN))+'"><i>'+IC.tel+'</i>Anrufen</a>':'')+(c.email?'<a class="qb" href="mailto:'+esc(c.email)+'"><i>'+IC.mail+'</i>E-Mail</a>':'')+(web?'<a class="qb" href="'+esc(web)+'" target="_blank" rel="noopener"><i>'+IC.web+'</i>Website</a>':'')+(addr?'<button class="qb maps" style="border:0;background:none"><i>'+IC.map+'</i>Maps</button>':'')+'</div>';
  h+=grp(kv('','Titel',c.titel)+kv('','Position',c.position)+kv('','Organisation',c.firma));
  h+=grp(kv(IC.tel,'Telefon',c.telefon,telHref(c.telefon))+kv(IC.mob,'Mobile',c.mobil,telHref(c.mobil))+kv(IC.mail,'E-Mail',c.email,c.email?'mailto:'+c.email:'')+kv(IC.web,'Website',c.website?c.website.replace(/^https?:\/\//,''):'',web,1)+kv(IC.li,'LinkedIn',li?'Profil öffnen':'',li,1));
- if(addr)h+='<div class="box"><a class="kv" href="'+esc(mapsHref(c))+'" target="_blank" rel="noopener">'+PIN+'<div><small>Adresse</small><span>'+esc(addr)+'</span></div>'+IC.chev+'</a></div>';
+ if(addr)h+='<div class="box"><a class="kv maps" href="#">'+PIN+'<div><small>Adresse</small><span>'+esc(addr)+'</span></div>'+IC.chev+'</a></div>';
  h+=grp((ts.length?'<div class="kv">'+IC.note+'<div><small>Tags</small><div class="tgs">'+ts.map(t=>'<em>'+esc(t)+'</em>').join('')+'</div></div></div>':'')+kv(IC.note,'Notizen',c.notiz)+kv(IC.cal,'Abgelegt',fmtD(c.createdAt)));
  h+='<div class="dacts">'+(li?'':'<a class="btn lin" target="_blank" rel="noopener" href="https://www.linkedin.com/search/results/people/?keywords='+encodeURIComponent([c.vorname,c.nachname,c.firma].filter(Boolean).join(' '))+'">Auf LinkedIn suchen</a>')+'<button class="btn gold" id="vAdd">'+IC.person+'Ins Adressbuch</button><button class="btn" id="vShare">Kontakt teilen</button><button class="btn" id="vCopy">Daten kopieren</button><button class="btn del" id="vDel">Kontakt löschen</button></div>'+
   '<div id="confirm"><b>Kontakt wirklich löschen?</b><span class="hint">Das kann nicht rückgängig gemacht werden.</span><div class="dacts"><button class="btn del" id="vDelYes">Ja, löschen</button><button class="btn" id="vDelNo">Abbrechen</button></div></div>';
@@ -395,6 +414,7 @@ function openView(id){
  $('#vFav').innerHTML=c.fav?IC.star:IC.star0;$('#vFav').setAttribute('aria-pressed',!!c.fav);
  const pp=$('#pPhoto');if(pp)pp.onclick=()=>{const o=$('#photoBox').classList.toggle('on');pp.setAttribute('aria-expanded',o)};
  const fl=document.querySelector('.flip');if(fl)fl.onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#phImg').src=b.dataset.s;fl.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))};
+ document.querySelectorAll('#vBody .maps').forEach(el=>el.onclick=e=>{e.preventDefault();openMaps(c)});
  $('#vAdd').onclick=()=>toContacts(c);
  $('#vShare').onclick=()=>shareFile(fileName(c)+'.vcf',vcard(c),'text/vcard');
  $('#vCopy').onclick=async()=>{try{await navigator.clipboard.writeText(plain(c));status('Kopiert.')}catch(e){status('Kopieren nicht möglich.')}};
@@ -564,6 +584,57 @@ function qrLoop(){
  qrTimer=setTimeout(qrLoop,250);
 }
 
+
+/* ================= map view (OpenStreetMap / Leaflet) ================= */
+let view='list',map=null,layer=null,geoBusy=false;
+const addrQ=c=>[c.strasse,[c.plz,c.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+async function geocode(q){
+ const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=de&q='+encodeURIComponent(q));
+ if(!r.ok)throw new Error('geo');const j=await r.json();return j&&j[0]?{lat:+j[0].lat,lon:+j[0].lon}:null;
+}
+async function geoQueue(){
+ if(geoBusy||!navigator.onLine)return;geoBusy=true;
+ try{
+  const todo=cards.filter(c=>{const q=addrQ(c);return(c.plz||c.ort)&&(!c.geo||c.geo.q!==q)});
+  let i=0;
+  for(const c of todo){
+   i++;if(view==='map')$('#mapInfo').textContent='Adressen werden auf der Karte gesucht … '+i+'/'+todo.length;
+   const q=addrQ(c);let g=null;
+   try{g=await geocode(q+(c.plz&&/^\d{4}$/.test(c.plz)?', Schweiz':''));if(!g&&c.ort)g=await geocode([c.plz,c.ort].filter(Boolean).join(' '))}catch(e){break}
+   const fresh=cards.find(x=>x.id===c.id);if(fresh){const u={...fresh,geo:g?{...g,q}:{q,none:true}};await tx('readwrite',s=>s.put(u));cards[cards.indexOf(fresh)]=u}
+   if(view==='map')drawMap(false);
+   await new Promise(r=>setTimeout(r,1100));
+  }
+ }finally{geoBusy=false;if(view==='map')drawMap(false)}
+}
+function setView(v){
+ view=v;document.querySelectorAll('#vSeg button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+ $('#list').hidden=v==='map';$('#mapWrap').hidden=v!=='map';
+ if(v==='map'){drawMap(true);geoQueue()}
+}
+function drawMap(fit){
+ if(!window.L){$('#mapInfo').textContent='Karte lädt … (Internet nötig)';setTimeout(()=>view==='map'&&drawMap(fit),800);return}
+ if(!map){map=L.map('map',{zoomControl:true,attributionControl:true}).setView([47.1,8.4],7);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);layer=L.layerGroup().addTo(map)}
+ setTimeout(()=>map.invalidateSize(),50);
+ layer.clearLayers();
+ const r=filtered(),groups=new Map();let noAddr=0,pending=0;
+ for(const c of r){if(c.geo&&c.geo.lat!=null){const k=c.geo.lat.toFixed(5)+','+c.geo.lon.toFixed(5);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(c)}else if(c.plz||c.ort)pending++;else noAddr++}
+ const pts=[];
+ for(const list of groups.values()){
+  const g=list[0].geo;pts.push([g.lat,g.lon]);
+  const icon=L.divIcon({className:'',html:'<div class="mk"><span>'+esc(list.length>1?list.length:ini(list[0]))+'</span></div>',iconSize:[38,38],iconAnchor:[19,38],popupAnchor:[0,-34]});
+  const html='<div class="pop">'+list.map(c=>'<b>'+esc(fullName(c))+'</b><span>'+esc([c.position,c.firma].filter(Boolean).join(' · '))+'</span><span>'+esc(addrQ(c))+'</span><button data-id="'+esc(c.id)+'">Kontakt öffnen</button>').join('<hr>')+'</div>';
+  L.marker([g.lat,g.lon],{icon}).bindPopup(html).addTo(layer);
+ }
+ if(fit&&pts.length)map.fitBounds(pts,{padding:[40,40],maxZoom:14});
+ if(!geoBusy)$('#mapInfo').textContent=groups.size?(r.length-noAddr-pending)+' von '+r.length+' Kontakten auf der Karte'+(noAddr?' · '+noAddr+' ohne Adresse':'')+(pending&&!navigator.onLine?' · '+pending+' warten auf Internet':''):(noAddr===r.length?'Keine Kontakte mit Adresse.':'Adressen werden gesucht …');
+}
+$('#vSeg').onclick=e=>{const b=e.target.closest('button');if(b)setView(b.dataset.v)};
+$('#mapWrap').addEventListener('click',e=>{const b=e.target.closest('.pop button');if(b)openView(b.dataset.id)});
+
+$('#msClose').onclick=()=>$('#msheet').classList.remove('on');
+$('#msheet').onclick=e=>{if(e.target.id==='msheet'||e.target.closest('a'))setTimeout(()=>$('#msheet').classList.remove('on'),200)};
 /* ================= events ================= */
 $('#scanBtn').onclick=()=>{texts={front:'',back:'',raw:''};pend={front:null,back:null};openCam('front')};
 $('#pasteBtn').onclick=()=>{texts={front:'',back:'',raw:''};pend={front:null,back:null};openEdit(null)};
