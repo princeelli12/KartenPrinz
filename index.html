@@ -32,7 +32,7 @@ svg{flex:none}
 .box{background:var(--card);border-radius:1.1rem;overflow:hidden}
 .page{display:none;padding-bottom:calc(6.5rem + env(safe-area-inset-bottom))}
 .page.on{display:block}
-#status{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(5.4rem + env(safe-area-inset-bottom));z-index:40;background:var(--navy);color:#fff;border:1px solid var(--gold);padding:.6rem 1rem;border-radius:.8rem;font-weight:600;max-width:calc(100vw - 2rem);box-shadow:0 6px 24px rgba(0,0,0,.25)}
+#status{width:max-content;max-width:min(88vw,26rem)!important;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(5.4rem + env(safe-area-inset-bottom));z-index:40;background:var(--navy);color:#fff;border:1px solid var(--gold);padding:.6rem 1rem;border-radius:.8rem;font-weight:600;max-width:calc(100vw - 2rem);box-shadow:0 6px 24px rgba(0,0,0,.25)}
 #status:empty{display:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -71,6 +71,21 @@ svg{flex:none}
 .ri b{display:block;font-size:1.05rem;font-weight:650}
 .ri span{color:var(--mut);font-size:.88rem;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .star{color:var(--gold);width:1.2rem;height:1.2rem}
+.ob{flex:none;font-style:normal;font-weight:700;font-size:.72rem;line-height:1.5;padding:.05rem .5rem;border-radius:99px;background:light-dark(#e6e8ee,#2a3550);color:light-dark(#4b5366,#c3cbdb);border:1px solid light-dark(#c9cedb,#46536f);white-space:nowrap}
+.row.old .av,.hero.old .bigav{background:light-dark(#8a92a5,#48536b);color:#fff;border-color:light-dark(#b9bfcd,#6b7690)}
+.row.old .ri b{color:var(--mut);font-weight:600}
+.row.sel{background:light-dark(#fbf4e2,#2b2a22)}
+.row.sel .av{background:var(--gold);color:var(--navy);border-color:var(--gold);font-size:1.3rem}
+#selBtn[hidden],#dupOld[hidden]{display:none}
+.selrow{display:flex;justify-content:flex-end;margin-bottom:-2.1rem;position:relative;z-index:1}
+.selrow .lnkbtn{font-size:.98rem}
+.hid{display:flex;align-items:center;justify-content:space-between;gap:.8rem;margin:1rem 0;padding:.5rem .6rem .5rem .95rem;background:var(--card);border-radius:1rem;color:var(--mut);font-size:.92rem}
+.selbar{display:none;position:fixed;left:0;right:0;bottom:calc(3.6rem + env(safe-area-inset-bottom));z-index:16;background:var(--card);border-top:1.5px solid var(--gold);padding:.6rem max(1rem,calc(50vw - 364px));align-items:center;gap:.5rem}
+.selbar span{flex:1;font-weight:600;font-size:.95rem}
+.selbar .btn:disabled{opacity:.45}
+.selecting .selbar{display:flex}
+.selecting #pContacts{padding-bottom:calc(11rem + env(safe-area-inset-bottom))}
+.selecting #status{bottom:calc(9rem + env(safe-area-inset-bottom))}
 .vseg{display:grid;grid-template-columns:1fr 1fr;background:var(--card);border-radius:.9rem;padding:.25rem;gap:.25rem;margin:.2rem 0 .4rem}
 .vseg button{min-height:2.6rem;border:0;border-radius:.7rem;background:none;font-weight:600;display:flex;align-items:center;justify-content:center;gap:.4rem}
 .vseg svg{width:1.2rem;height:1.2rem}
@@ -78,6 +93,8 @@ svg{flex:none}
 #map{height:calc(100svh - 21rem);min-height:320px;border-radius:1.1rem;overflow:hidden;border:1px solid var(--line);margin-top:.4rem;z-index:1}
 #mapInfo{margin:.5rem .2rem}
 .mk{width:2.4rem;height:2.4rem;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--navy);border:2px solid var(--gold);display:grid;place-items:center;box-shadow:0 3px 8px rgba(0,0,0,.35)}
+.mk.old{background:#6f788c;border-color:#c9cedb}.mk.old span{color:#fff}
+.pop b .ob{display:inline-block;color:#4b5366;background:#e6e8ee;vertical-align:middle}
 .mk span{transform:rotate(45deg);color:var(--gold2);font:700 .78rem/1 -apple-system,system-ui,sans-serif}
 .leaflet-popup-content{margin:.7rem .9rem;font:inherit;font-size:.95rem}
 .pop b{display:block;font-size:1rem}.pop span{color:#6b7385;display:block;font-size:.85rem}
@@ -102,6 +119,7 @@ svg{flex:none}
     <label>Firma<select id="fFirma"></select></label>
     <label>Ort<select id="fOrt"></select></label>
     <label>Abgelegt<select id="fDate"><option value="">Alle</option><option value="7">Letzte 7 Tage</option><option value="30">Letzte 30 Tage</option><option value="90">Letzte 3 Monate</option><option value="y">Dieses Jahr</option></select></label>
+    <label>Status<select id="fStatus"><option value="all">Alle</option><option value="akt">Nur aktuelle</option><option value="old">Nur veraltete</option></select></label>
     <label>Sortierung<select id="fSort"><option value="az">A–Z (Nachname)</option><option value="firma">A–Z (Firma)</option><option value="new">Neueste zuerst</option></select></label>
     <div class="chips" id="tagChips"></div>
     <button class="btn" id="fReset" style="grid-column:1/-1">Filter zurücksetzen</button>
@@ -109,6 +127,7 @@ svg{flex:none}
   </div>
   <div id="remind"><span id="remindTxt"></span><button class="btn gold" id="remindBtn">Jetzt sichern</button></div>
   <div class="vseg" id="vSeg"><button class="on" data-v="list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>Liste</button><button data-v="map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Karte</button></div>
+  <div class="selrow"><button class="lnkbtn" id="selBtn">Auswählen</button></div>
   <div id="list"><div class="empty"><b>Wird geladen …</b></div></div>
   <div id="mapWrap" hidden><div id="map"></div><p class="hint" id="mapInfo"></p></div>
  </div>
@@ -160,6 +179,9 @@ svg{flex:none}
   <h2>Felder im Formular</h2>
   <div class="box" id="fieldToggles"></div>
   <p class="hint" style="margin:.4rem .2rem 0">Vorname, Nachname und Firma sind immer sichtbar. Ausgeblendete Felder bleiben gespeichert.</p>
+  <h2>Veraltete Karten</h2>
+  <div class="box"><label class="tg"><span>Veraltete Karten ausblenden</span><input type="checkbox" class="sw" id="hideOldSw"></label></div>
+  <p class="hint" id="oldInfo" style="margin:.4rem .2rem 0"></p>
   <h2>Datensicherung</h2>
   <div class="setbtns">
    <button class="btn gold" id="bak">Backup speichern</button>
@@ -170,7 +192,7 @@ svg{flex:none}
   <p class="hint" id="lastBak" style="margin:.4rem .2rem 0"></p>
   <input type="file" id="restore" accept="application/json,.json" hidden>
   <h2>Speicherort</h2>
-  <div class="info"><b>Alle Daten liegen nur auf diesem Gerät</b> im Speicher der App. Nichts wird ins Internet geladen. Wird die App vom Home-Bildschirm gelöscht, sind auch die Daten weg – deshalb regelmässig ein Backup speichern (z. B. auf das NAS über die Dateien-App).<br><br><span id="usage"></span></div>
+  <div class="info"><b>Alle Daten liegen nur auf diesem Gerät</b> im Speicher der App. Nichts wird ins Internet geladen. Wird die App vom Home-Bildschirm gelöscht, sind auch die Daten weg – deshalb regelmässig ein Backup speichern (z. B. auf das NAS über die Dateien-App).<br><br><span id="usage"></span><br>App-Version 12</div>
  </div>
 </section>
 
@@ -182,6 +204,7 @@ svg{flex:none}
 @media (prefers-color-scheme:dark){.tabs button.on{color:var(--gold2)}}
 :root[data-theme=dark] .tabs button.on{color:var(--gold2)}
 </style>
+<div class="selbar" role="toolbar" aria-label="Auswahl"><span id="selN">Karten antippen</span><button class="btn gold" id="selOld" disabled>Veraltet</button><button class="btn" id="selAkt" disabled>Aktuell</button></div>
 <nav class="tabs" aria-label="Bereiche">
  <button class="on" data-p="pContacts"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 2h11a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm5.5 5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM7 17h9c0-2.2-2-3.6-4.5-3.6S7 14.8 7 17zM20 5h1.5v3H20zm0 5h1.5v3H20zm0 5h1.5v3H20z"/></svg>Kontakte</button>
  <button data-p="pMe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2.5" y="5" width="19" height="14" rx="2"/><circle cx="8.5" cy="11" r="2.2"/><path d="M5 16.5c.7-1.6 2-2.4 3.5-2.4s2.8.8 3.5 2.4M14.5 10h4M14.5 13.5h3"/></svg>Meine Karte</button>
@@ -219,7 +242,7 @@ details.ocr summary{min-height:2.75rem;display:flex;align-items:center;font-weig
 <section class="sheet" id="edit" aria-labelledby="eT">
  <div class="shd"><div class="wrap"><button class="lnkbtn" id="eCancel">Abbrechen</button><h2 id="eT">Kontakt</h2><button class="btn pri" id="eSave">Sichern</button></div></div>
  <form class="wrap form" id="eForm" autocomplete="off">
-  <div class="full" id="dup"><b id="dupTxt"></b><span class="hint">«Ergänzen» füllt beim bestehenden Kontakt nur leere Felder und fügt Fotos hinzu – nichts wird überschrieben.</span><div class="dact"><button type="button" class="btn gold" id="dupMerge">Bestehenden ergänzen</button><button type="button" class="btn" id="dupNew">Trotzdem neu</button><button type="button" class="btn" id="dupOpen">Bestehenden ansehen</button></div></div>
+  <div class="full" id="dup"><b id="dupTxt"></b><span class="hint">«Ergänzen» füllt beim bestehenden Kontakt nur leere Felder und fügt Fotos hinzu – nichts wird überschrieben.</span><div class="dact"><button type="button" class="btn gold" id="dupMerge">Bestehenden ergänzen</button><button type="button" class="btn" id="dupOld" hidden>Neu speichern, bisherige veraltet</button><button type="button" class="btn" id="dupNew">Trotzdem neu</button><button type="button" class="btn" id="dupOpen">Bestehenden ansehen</button></div></div>
   <div class="full phs" id="phBox">
    <button type="button" class="ph" id="phFront">Vorderseite<br>scannen</button>
    <button type="button" class="ph" id="phBack">Rückseite<br>scannen</button>
@@ -252,6 +275,8 @@ details.ocr summary{min-height:2.75rem;display:flex;align-items:center;font-weig
 
 <style>
 .det{padding-top:1rem;padding-bottom:calc(7rem + env(safe-area-inset-bottom));display:grid;gap:1rem}
+.oldbar{display:flex;align-items:center;justify-content:space-between;gap:.8rem;background:light-dark(#e6e8ee,#222d47);border-radius:1rem;padding:.6rem .7rem .6rem 1rem}
+.oldbar b{display:block}.oldbar span{font-size:.88rem;color:var(--mut)}.oldbar b{font-size:1rem;color:var(--ink)}
 .hero{display:grid;justify-items:center;text-align:center;gap:.35rem;padding-top:.5rem}
 .bigav{width:7.5rem;height:7.5rem;border-radius:50%;background:radial-gradient(circle at 30% 25%,var(--navy2),var(--navy));color:var(--gold2);display:grid;place-items:center;font-size:2.8rem;font-weight:600;border:2px solid var(--gold);letter-spacing:.02em}
 .hero h3{font-size:1.85rem;line-height:1.1;margin:.4rem 0 0}
@@ -354,9 +379,9 @@ a.kv span{color:var(--navy)}
 #msheet #msClose{border:0;border-radius:1rem;background:var(--card);font-weight:700}
 </style>
 <div id="msheet" role="dialog" aria-label="Adresse öffnen mit"><div class="ms"><div class="grp"><p id="msAddr">Adresse öffnen mit</p><a id="msGoogle" target="_blank" rel="noopener">Google Maps</a><a id="msApple" target="_blank" rel="noopener">Apple Karten</a><a id="msWaze" target="_blank" rel="noopener">Waze</a></div><button id="msClose">Abbrechen</button></div></div>
-<script src="qr.js?v=11"></script>
+<script src="qr.js?v=12"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js" defer></script>
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>
