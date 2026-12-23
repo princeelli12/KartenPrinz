@@ -219,7 +219,7 @@ details.ocr summary{min-height:2.75rem;display:flex;align-items:center;font-weig
 <section class="sheet" id="edit" aria-labelledby="eT">
  <div class="shd"><div class="wrap"><button class="lnkbtn" id="eCancel">Abbrechen</button><h2 id="eT">Kontakt</h2><button class="btn pri" id="eSave">Sichern</button></div></div>
  <form class="wrap form" id="eForm" autocomplete="off">
-  <div class="full" id="dup"><b id="dupTxt"></b><span class="hint">Soll der bestehende Kontakt mit den neuen Angaben ergänzt werden?</span><div class="dact"><button type="button" class="btn gold" id="dupMerge">Bestehenden ergänzen</button><button type="button" class="btn" id="dupNew">Trotzdem neu</button></div></div>
+  <div class="full" id="dup"><b id="dupTxt"></b><span class="hint">«Ergänzen» füllt beim bestehenden Kontakt nur leere Felder und fügt Fotos hinzu – nichts wird überschrieben.</span><div class="dact"><button type="button" class="btn gold" id="dupMerge">Bestehenden ergänzen</button><button type="button" class="btn" id="dupNew">Trotzdem neu</button><button type="button" class="btn" id="dupOpen">Bestehenden ansehen</button></div></div>
   <div class="full phs" id="phBox">
    <button type="button" class="ph" id="phFront">Vorderseite<br>scannen</button>
    <button type="button" class="ph" id="phBack">Rückseite<br>scannen</button>
@@ -354,9 +354,9 @@ a.kv span{color:var(--navy)}
 #msheet #msClose{border:0;border-radius:1rem;background:var(--card);font-weight:700}
 </style>
 <div id="msheet" role="dialog" aria-label="Adresse öffnen mit"><div class="ms"><div class="grp"><p id="msAddr">Adresse öffnen mit</p><a id="msGoogle" target="_blank" rel="noopener">Google Maps</a><a id="msApple" target="_blank" rel="noopener">Apple Karten</a><a id="msWaze" target="_blank" rel="noopener">Waze</a></div><button id="msClose">Abbrechen</button></div></div>
-<script src="qr.js?v=10"></script>
+<script src="qr.js?v=11"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js" defer></script>
-<script src="app.js?v=10"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>
